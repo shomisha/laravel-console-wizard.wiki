@@ -580,3 +580,107 @@ shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
 ```
 
 As answers, the `ConfirmStep` returns booleans. `$this->answers->get('is-developer');` would return `true`, as would `$this->answers->get('is-backend-developer');`. If the users inputs anything other than `yes` when prompted `false` would be returned.
+
+### Subwizards
+
+In addition to providing steps, it is also possible to return instances of other wizards as steps. Doing this would result in the user being asked all of the questions in the base wizard, as well as being asked all of the questions of the subwizard. The order of the questions would be as defined in your `getSteps()` implementation, where all the questions of a subwizard would be asked after the last question provided prior to the subwizard and before the first question provided after the subwizard.
+
+In order to use a subwizard within a parent wizard you must instantiate the subwizard and pass it to the parent wizard's `subWizard()` method, and return that with the array returned from your `getSteps()` method. It is mandatory that the subwizard be passed through the `subWizard()`, if it is returned as a step without this it would break the complete parent wizard.
+
+As parent wizards, it is mandatory that subwizards also have their `$signature` properties defined. This is a limitation imposed by Laravel's command structure, which in turn relies on Symfony's command structure and is required in order to keep your wizards operational.
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\ConfirmStep;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class SubWizard extends Wizard
+{
+    /**
+     * We have to initialize and define a signature 
+     * even if we never intend to invoke the subwizard on its own.
+     */
+    protected $signature = 'wizard:controller-methods';
+    
+    function getSteps(): array
+    {
+        return [
+            'methods' => new MultipleAnswerTextStep('What methods do you want in your controller?'),
+        ];
+    }
+
+    function completed() {}
+}
+
+class ParentWizard extends Wizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'controller-name' => new TextStep("The name of your controller"),
+            'is-api'          => new ConfirmStep("Is it an API controller?"),
+            'methods'         => $this->subWizard(new SubWizard()),
+            'register-routes' => new ConfirmStep('Do you want to register routes for this controller?'),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+The above example would produce the following output
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+
+ The name of your controller:
+ > TestController
+
+ Is it an API controller? (yes/no) [no]:
+ > no
+
+What methods do you want in your controller?
+create
+store
+index
+show
+edit
+update
+delete
+done
+
+ Do you want to register routes for this controller? (yes/no) [no]:
+ > yes
+
+array:4 [
+  "controller-name" => "TestController"
+  "is-api" => false
+  "methods" => array:1 [
+    "controller-methods" => array:7 [
+      0 => "create"
+      1 => "store"
+      2 => "index"
+      3 => "show"
+      4 => "edit"
+      5 => "update"
+      6 => "delete"
+    ]
+  ]
+  "register-routes" => true
+]
+```
+
+The input provided to the subwizard will be available in the parent wizard's `$answers` storage under the key the subwizard is registered with in the form of an associative array. You can see a dump of the results from the example wizard in the output above. 
+
+It is important to keep in mind that the subwizards `completed()` method will not get invoked. The subwizard will only be used for obtaining input and passing it through to the parent wizard. This way you can use a wizard as a standalone entity with performing all of its logic in the `completed()` method, and still use the same wizard as a  subwizard and not have to worry that its logic will break anything. However, the wizards modifier methods will get invoked as part of the input obtaining process. To learn more about these methods please read our [Modifier methods wiki page](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
