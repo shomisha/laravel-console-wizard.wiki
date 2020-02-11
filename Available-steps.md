@@ -684,3 +684,369 @@ array:4 [
 The input provided to the subwizard will be available in the parent wizard's `$answers` storage under the key the subwizard is registered with in the form of an associative array. You can see a dump of the results from the example wizard in the output above. 
 
 It is important to keep in mind that the subwizards `completed()` method will not get invoked. The subwizard will only be used for obtaining input and passing it through to the parent wizard. This way you can use a wizard as a standalone entity with performing all of its logic in the `completed()` method, and still use the same wizard as a  subwizard and not have to worry that its logic will break anything. However, the wizards modifier methods will get invoked as part of the input obtaining process. To learn more about these methods please read our [Modifier methods wiki page](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
+
+## Repeating steps
+
+It is possible to repeat a specific step until a certain condition is met. This can be done by using the `Wizard::repeat()` method. It is possible to repeat a step until it returns a specified value, a specified number of times or until a custom condition you have specified is satisfied. 
+
+Here is an example of how to repeat a Wizard step:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'controller-name' => new TextStep('Enter the name of your controller'),
+            'controller-methods' => $this->repeat(
+                new TextStep('Enter a method for your controller, enter enough to stop')
+            )->untilAnswerIs('enough'),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+This is the output produced by the above example:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+
+ Enter the name of your controller:
+ > TestController
+
+ Enter a method for your controller, enter enough to stop:
+ > create
+
+ Enter a method for your controller, enter enough to stop:
+ > store
+
+ Enter a method for your controller, enter enough to stop:
+ > index
+
+ Enter a method for your controller, enter enough to stop:
+ > show
+
+ Enter a method for your controller, enter enough to stop:
+ > enough
+
+array:2 [
+  "controller-name" => "TestController"
+  "controller-methods" => array:5 [
+    0 => "create"
+    1 => "store"
+    2 => "index"
+    3 => "show"
+    4 => "enough"
+  ]
+]
+```
+
+The example above repeats the step until its result is `enough`. This is achieved by utilizing the `Wizard::repeat()` method and then chaining it with the `untilAnswerIs()` method. All of the repetition types are achieved by calling the wizard's `repeat()` method and then chaining it with a method to control the number of repetitions. The chained methods are explained below.
+
+### `untilAnswerIs()`
+
+The `untilAnswerIs($answer)` will loop the step it is called upon until that step returns the value provided to the method as its answer. When dealing with this method it is important to keep in mind that the answer that ends the loop will be retained in the answers, and returned as part of the answer array. There is currently no way to remove it from the answers array using configuration, but this effect can be achieved using [modifier methods](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
+
+An example of this type of repetition is provided in the introduction for repeating methods, just above this subheading.
+
+### `times()`
+
+The `times(int $times)` repetition method will loop the step it is called upon the number of times specified as the first argument to the method call. This is the simplest method and one to be used when you need an exact number of repetitions.
+
+Here is an example of a Wizard that utilizes the `times()` repetition method:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'favourite-songs' => $this->repeat(
+                new TextStep("Name 3 of your favourite songs")
+            )->times(3),
+            'favourite-movies' => $this->repeat(
+                new TextStep('Name 2 of your favourite movies')
+            )->times(2),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+
+ Name 3 of your favourite songs:
+ > Ben Howard - End of The Affair
+
+ Name 3 of your favourite songs:
+ > Milo Greene - Heartless
+
+ Name 3 of your favourite songs:
+ > Dram - Nije sve kao sto izgleda
+
+ Name 2 of your favourite movies:
+ > The Prestige
+
+ Name 2 of your favourite movies:
+ > Predestination
+
+array:2 [
+  "favourite-songs" => array:3 [
+    0 => "Ben Howard - End of The Affair"
+    1 => "Milo Greene - Heartless"
+    2 => "Dram - Nije sve kao sto izgleda"
+  ]
+  "favourite-movies" => array:2 [
+    0 => "The Prestige"
+    1 => "Predestination"
+  ]
+]
+```
+
+### `until()`
+
+The `until(callable $callback)` method allows you to loop a step until a condition of your own making is satisfied. The first parameter you provide to the `until()` method must be a callback which will return either true or false. If the callback returns true, the loop will continue, and returning false will terminate the looping of the step.
+
+The callback you provide to the `until()` method should receive a single argument. This argument represents the answer provided by the step being looped in the current iteration of the loop. It is important to keep in mind here that in the first iteration, before any steps have been executed, the callback will also be checked and it will receive `null` as the value of the answer.
+
+Here is an example of a Wizard that utilizes the `until()` repetition method:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'evens' => $this->repeat(
+               new TextStep('Enter an equation that returns an even number')
+            )->until(function ($answer) {
+                if ($answer === null) {
+                    return true;
+                }
+
+                return ! (bool) (eval("return {$answer};") % 2);
+            }),
+            'odds' => $this->repeat(
+                new TextStep('Enter an equation that returns an odd number')
+            )->until(function ($answer) {
+                if ($answer === null) {
+                    return true;
+                }
+
+                return (bool) (eval("return {$answer};") % 2);
+            }),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+
+ Enter an equation that returns an even number:
+ > 2
+
+ Enter an equation that returns an even number:
+ > 2 + 4
+
+ Enter an equation that returns an even number:
+ > 12 / 2
+
+ Enter an equation that returns an even number:
+ > 3
+
+ Enter an equation that returns an odd number:
+ > 25
+
+ Enter an equation that returns an odd number:
+ > 25 / 5
+
+ Enter an equation that returns an odd number:
+ > 21 / 3
+
+ Enter an equation that returns an odd number:
+ > 3 * 9
+
+ Enter an equation that returns an odd number:
+ > 2
+
+array:2 [
+  "evens" => array:4 [
+    0 => "2"
+    1 => "2 + 4"
+    2 => "12 / 2"
+    3 => "3"
+  ]
+  "odds" => array:5 [
+    0 => "25"
+    1 => "25 / 5"
+    2 => "21 / 3"
+    3 => "3 * 9"
+    4 => "2"
+  ]
+]
+```
+
+Notice how the first step's loop was ended as soon as 3 was provided as the answer, since the callback did not return true with 3 as its argument. The same rule applies to the looping of the second step, where it ended as soon as it received 2 as an answer and passed it to its callback. As mentioned before, the answer that terminates the loop will be included in the overall answers returned from the loop.
+
+### Looping subwizards
+
+Looping subwizards is possible, of course, however it introduces some implications. As mentioned before, a looped step is treated as a single step, and any [modifier methods](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods) that the parent wizard has for that step will be executed before starting the loop and after ending it, they will not be executed between iterations of a single loop. However, this applies to the modifier methods of the parent wizard. If you are repeating a subwizard, the complete subwizard will be executed on each iteration, which in turn means that the modifier methods that belong to the subwizard will be executed on each iteration as well.
+
+Here is an example of looping a subwizard:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Contracts\Step;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class SubWizard extends Wizard
+{
+    function getSteps(): array
+    {
+        return [
+            'name'   => new TextStep('Name of the song'),
+            'artist' => new TextStep('Name of the artist'),
+        ];
+    }
+
+    public function takingName(Step $step)
+    {
+        $this->line("Tell us about your favourite song");
+    }
+
+    function completed()
+    {}
+}
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'songs' => $this->repeat(
+                $this->subWizard(new Subwizard())
+            )->times(3),
+        ];
+    }
+
+    public function takingSongs(Step $step)
+    {
+        $this->line("Enter 3 of your favourite songs:");
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+Enter 3 of your favourite songs:
+Tell us about your favourite song
+
+ Name of the song:
+ > End of The Affair
+
+ Name of the artist:
+ > Ben Howard
+
+Tell us about your favourite song
+
+ Name of the song:
+ > Comin' Home
+
+ Name of the artist:
+ > City and Color
+
+Tell us about your favourite song
+
+ Name of the song:
+ > Time After Time
+
+ Name of the artist:
+ > Tuck and Patti
+
+array:1 [
+  "songs" => array:3 [
+    0 => array:2 [
+      "name" => "End of The Affair"
+      "artist" => "Ben Howard"
+    ]
+    1 => array:2 [
+      "name" => "Comin' Home"
+      "artist" => "City and Color"
+    ]
+    2 => array:2 [
+      "name" => "Time After Time"
+      "artist" => "Tuck and Patti"
+    ]
+  ]
+]
+```
+
+Take note of how the `Enter 3 of your favourite songs:` line is displayed once, while the `Tell us about your favourite song` is displayed three times. This is because the first line is outputted through a modifier method of the parent wizard, and because all three iterations of the subwizard are treated as a single step its modifier method will get executed only once. The second line is outputted through a modifier of the subwizard, and because everytime it gets executed, the complete subwizard will run, its modifier methods will run on each iteration of the loop, thus outputting the line three times in this example.
