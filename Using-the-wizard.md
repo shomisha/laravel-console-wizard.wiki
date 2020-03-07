@@ -266,6 +266,8 @@ The example above repeats the step until its result is `enough`. This is achieve
 
 The `untilAnswerIs($answer)` will loop the step it is called upon until that step returns the value provided to the method as its answer. When dealing with this method it is important to keep in mind that the answer that ends the loop will be retained in the answers, and returned as part of the answer array. There is currently no way to remove it from the answers array using configuration, but this effect can be achieved using [modifier methods](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
 
+In addition to the desired terminating answer, you may also pass in a second argument to the `untilAnswerIs()` method, which is an integer and serves as the maximum number of repetitions you want to allow. This argument is optional. For instance, if you passed in 3 as the second argument your question would be repeated until the specified answer was provided or a total of 3 times. In this scenario, the third, terminating, answer would also be returned as an answer to this step.
+
 An example of this type of repetition is provided in the introduction for repeating methods, just above this subheading.
 
 ### `times()`
@@ -342,9 +344,11 @@ array:2 [
 
 ### `until()`
 
-The `until(callable $callback)` method allows you to loop a step until a condition of your own making is satisfied. The first parameter you provide to the `until()` method must be a callback which will return either true or false. If the callback returns true, the loop will continue, and returning false will terminate the looping of the step.
+The `until(callable $callback)` method allows you to loop a step until a condition of your own making is satisfied. The first parameter you provide to the `until()` method must be a callback which will return either true or false. If the callback returns false the loop will continue, and returning true will terminate the looping of the step. It is designed this way because the question should be repeated **until** a certain condition is met, i.e. true.
 
-The callback you provide to the `until()` method should receive a single argument. This argument represents the answer provided by the step being looped in the current iteration of the loop. It is important to keep in mind here that in the first iteration, before any steps have been executed, the callback will also be checked and it will receive `null` as the value of the answer.
+The callback you provide to the `until()` method should receive a single argument. This argument represents the answer provided by the step being looped in the current iteration of the loop. It is important to keep in mind here that in the first iteration, before any steps have been executed, the callback will also be checked and it will receive `null` as the value of the answer. It is up to you to take this case into account when implementing wizards.
+
+The second argument you may pass to the `until()` method is an integer which represents the maximum number of repetitions you want to allow. This argument results in the same behaviour it does with the `untilAnswerIs()` method. It is also optional as it is in the `untilAnswerIs()` method.
 
 Here is an example of a Wizard that utilizes the `until()` repetition method:
 
@@ -369,19 +373,19 @@ class WizardTest extends Wizard
                new TextStep('Enter an equation that returns an even number')
             )->until(function ($answer) {
                 if ($answer === null) {
-                    return true;
+                    return false;
                 }
 
-                return ! (bool) (eval("return {$answer};") % 2);
-            }),
+                return (bool) (eval("return {$answer};") % 2);
+            }, 3),
             'odds' => $this->repeat(
                 new TextStep('Enter an equation that returns an odd number')
             )->until(function ($answer) {
                 if ($answer === null) {
-                    return true;
+                    return false;
                 }
 
-                return (bool) (eval("return {$answer};") % 2);
+                return ! (bool) (eval("return {$answer};") % 2);
             }),
         ];
     }
@@ -407,9 +411,6 @@ shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
  Enter an equation that returns an even number:
  > 12 / 2
 
- Enter an equation that returns an even number:
- > 3
-
  Enter an equation that returns an odd number:
  > 25
 
@@ -430,7 +431,6 @@ array:2 [
     0 => "2"
     1 => "2 + 4"
     2 => "12 / 2"
-    3 => "3"
   ]
   "odds" => array:5 [
     0 => "25"
@@ -442,7 +442,7 @@ array:2 [
 ]
 ```
 
-Notice how the first step's loop was ended as soon as 3 was provided as the answer, since the callback did not return true with 3 as its argument. The same rule applies to the looping of the second step, where it ended as soon as it received 2 as an answer and passed it to its callback. As mentioned before, the answer that terminates the loop will be included in the overall answers returned from the loop.
+Notice how the first step's loop was ended after 3 repetitions. This is because three was passed as the second argument to the first repetitions call and terminated the repetition even though the callback would have continued it. The looping of the second step was terminated only when the callback instructed the wizard so, where it ended as soon as it received 2 as an answer which is not an expression resulting in an odd number. As mentioned before, the answer that terminates the loop will be included in the overall answers returned from the loop.
 
 ### Looping subwizards
 
@@ -578,4 +578,4 @@ To access the input provided by your user you may use the `Wizard::answers` prop
     }
 ```
 
-In addition to performing actions using the `Wizard::completed()` method you may also place your logic in modifier methods. You can read more about these on the [Modifier methods wiki page](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
+In addition to performing actions using the `Wizard::completed()` method you may also place your logic in modifier methods. You can read more about these on the [Modifier methods wiki page](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods). Note that the `completed()` method will not be ran when a wizard is being used as a subwizard.
