@@ -2,6 +2,22 @@
 
 The package allows its users to easily create wizards within the console, asking for complexly scripted human input and using and manipulating that input throughout the process. 
 
+## Installation
+
+In order to install the package simply run the `composer require` command.
+
+```php
+composer require shomisha/laravel-console-wizard
+```
+
+*Note: for Laravel 6 use version 1.3
+
+```php
+composer require shomisha/laravel-console-wizard:1.3
+```
+
+## Usage
+
 In order to use the package, simply create a regular Artisan command (you can do so using the `php artisan make:command CommandName` command) and have it extend the `Shomisha\LaravelConsoleWizard\Command\Wizard` abstract class, instead of Laravel's default `Illuminate\Console\Command` class. You still need to configure this class the way you would a regular `Command` class, i.e. provide it with a `$signature` and `$description` properties. 
 
 ```php
