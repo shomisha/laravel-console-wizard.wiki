@@ -2,6 +2,14 @@
 
 The package allows its users to easily create wizards within the console, asking for complexly scripted human input and using and manipulating that input throughout the process. 
 
+##### Table of contents
+[Installation](#installation)  
+[Usage](#usage)  
+&nbsp;&nbsp;[Specifying wizard steps](#specifying-wizard-steps)  
+&nbsp;&nbsp;[Subwizards](#subwizards)  
+&nbsp;&nbsp;[Repeating steps](#repeating-steps)  
+&nbsp;&nbsp;[Performing actions based on user input](#performing-actions-based-on-user-input)  
+
 ## Installation
 
 In order to install the package simply run the `composer require` command.
@@ -45,7 +53,7 @@ class TestWizard extends Wizard
 }
 ```
 
-## Specifying wizard steps
+### Specifying wizard steps
 
 The test class provided in the example below contains two methods, `getSteps()` and `completed()`, which are the two methods you are required to implement in order to extend the `Wizard` class, as it is an abstract class.
 
@@ -204,7 +212,7 @@ The input provided to the subwizard will be available in the parent wizard's `$a
 
 It is important to keep in mind that the subwizards `completed()` method will not get invoked. The subwizard will only be used for obtaining input and passing it through to the parent wizard. This way you can use a wizard as a standalone entity with performing all of its logic in the `completed()` method, and still use the same wizard as a  subwizard and not have to worry that its logic will break anything. However, the wizards modifier methods will get invoked as part of the input obtaining process. To learn more about these methods please read our [Modifier methods wiki page](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
 
-## Repeating steps
+### Repeating steps
 
 It is possible to repeat a specific step until a certain condition is met. This can be done by using the `Wizard::repeat()` method. It is possible to repeat a step until it returns a specified value, a specified number of times or until a custom condition you have specified is satisfied. 
 
@@ -278,7 +286,7 @@ array:2 [
 
 The example above repeats the step until its result is `enough`. This is achieved by utilizing the `Wizard::repeat()` method and then chaining it with the `untilAnswerIs()` method. All of the repetition types are achieved by calling the wizard's `repeat()` method and then chaining it with a method to control the number of repetitions. The chained methods are explained below.
 
-### `untilAnswerIs()`
+#### `untilAnswerIs()`
 
 The `untilAnswerIs($answer)` will loop the step it is called upon until that step returns the value provided to the method as its answer. When dealing with this method it is important to keep in mind that the answer that ends the loop will be retained in the answers, and returned as part of the answer array. There is currently no way to remove it from the answers array using configuration, but this effect can be achieved using [modifier methods](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
 
@@ -286,7 +294,7 @@ In addition to the desired terminating answer, you may also pass in a second arg
 
 An example of this type of repetition is provided in the introduction for repeating methods, just above this subheading.
 
-### `times()`
+#### `times()`
 
 The `times(int $times)` repetition method will loop the step it is called upon the number of times specified as the first argument to the method call. This is the simplest method and one to be used when you need an exact number of repetitions.
 
@@ -358,7 +366,7 @@ array:2 [
 ]
 ```
 
-### `until()`
+#### `until()`
 
 The `until(callable $callback)` method allows you to loop a step until a condition of your own making is satisfied. The first parameter you provide to the `until()` method must be a callback which will return either true or false. If the callback returns false the loop will continue, and returning true will terminate the looping of the step. It is designed this way because the question should be repeated **until** a certain condition is met, i.e. true.
 
@@ -460,7 +468,7 @@ array:2 [
 
 Notice how the first step's loop was ended after 3 repetitions. This is because three was passed as the second argument to the first repetitions call and terminated the repetition even though the callback would have continued it. The looping of the second step was terminated only when the callback instructed the wizard so, where it ended as soon as it received 2 as an answer which is not an expression resulting in an odd number. As mentioned before, the answer that terminates the loop will be included in the overall answers returned from the loop.
 
-### Looping subwizards
+#### Looping subwizards
 
 It is highly advised that you read about [modifier methods](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods) before reading about looping subwizards.
 
@@ -572,7 +580,7 @@ array:1 [
 
 Take note of how the `Enter 3 of your favourite songs:` line is displayed once, while the `Tell us about your favourite song` is displayed three times. This is because the first line is outputted through a modifier method of the parent wizard, and because all three iterations of the subwizard are treated as a single step its modifier method will get executed only once. The second line is outputted through a modifier of the subwizard, and because everytime it gets executed, the complete subwizard will run, its modifier methods will run on each iteration of the loop, thus outputting the line three times in this example.
 
-## Performing actions based on user input
+### Performing actions based on user input
 
 Merely collecting input does not create much value for the user without being able to do something with that input. The `Wizard::completed()` method is the one invoked after the wizard runs through all of the steps and prompts the user for input based on all of them. This method should contain the core logic of your command, and also perform any actions that depend on the user-provided data.
 
