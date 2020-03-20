@@ -8,6 +8,7 @@ The package allows its users to easily create wizards within the console, asking
 &nbsp;&nbsp;[Specifying wizard steps](#specifying-wizard-steps)  
 &nbsp;&nbsp;[Subwizards](#subwizards)  
 &nbsp;&nbsp;[Repeating steps](#repeating-steps)  
+&nbsp;&nbsp;[Aborting the wizard](#aborting-the-wizard)  
 &nbsp;&nbsp;[Performing actions based on user input](#performing-actions-based-on-user-input)  
 
 ## Installation
@@ -579,6 +580,66 @@ array:1 [
 ```
 
 Take note of how the `Enter 3 of your favourite songs:` line is displayed once, while the `Tell us about your favourite song` is displayed three times. This is because the first line is outputted through a modifier method of the parent wizard, and because all three iterations of the subwizard are treated as a single step its modifier method will get executed only once. The second line is outputted through a modifier of the subwizard, and because everytime it gets executed, the complete subwizard will run, its modifier methods will run on each iteration of the loop, thus outputting the line three times in this example.
+
+### Aborting the wizard
+It is possible to programmatically abort the wizard at runtime, should you require to do so. This ability is particularly useful with [wizard validation](https://github.com/shomisha/laravel-console-wizard/wiki/Validation) about which you can read later on in the wiki. 
+
+To abort an ongoing wizard simply invoke its `abort(string $message = null)` method. You may pass in a string to this method if you want, and this string will be outputted as an error, i.e. in red, however this argument is optional and you may call `abort()` without any parameters.
+
+Here is an example of aborting a wizard:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'name' => new TextStep('What is your name?'),
+            'country' => new TextStep('Where do you come from?'),
+            'age' => new TextStep('How old are you?'),
+        ];
+    }
+
+    public function answeredCountry($step, $country)
+    {
+        $this->abort("That is enough!");
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+
+ What is your name?:
+ > Misa
+
+ Where do you come from?:
+ > Serbia
+
+That is enough!
+shomisha:laravel-console-wizard shomisha
+```
+
+Take note of how the `age` step was never taken, nor was the `dd()` line in `completed()` executed. This is because the `answeredCountry()` modifier invokes the `abort()` method thus outputting the string provided to it and terminating the wizard.
 
 ### Performing actions based on user input
 
