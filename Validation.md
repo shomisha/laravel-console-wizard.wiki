@@ -91,3 +91,83 @@ Take a look at the order of the output produced. Notice how the `The selected co
 Because the `onInvalidCountry()` handler does not terminate the wizard in any manner, it simply continues and initiates the next step, asking the user for their age. Since the answer to that step is invalid too, the string `That is unacceptable.` is printed out, and because the `abort()` method is used the wizard is terminated, which is why it didn't  get to the `completed()` method and dump all of the answers.
 
 Finally, please direct your attention to the fact that the `getRules()` method returns no rules for the `name` step. This is perfectly legitimate and will simply result in that step not being validated.
+
+## Validating the complete wizard
+
+The other strategy is validating the complete wizard after all of the steps have been taken. With this approach, all of the steps are validated at the same time, and after all of them have been taken. Unlike the other strategy, the complete wizard flow including [modifier method](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods) is performed prior to validation here. 
+
+To perform validation in this manner have your wizard implement the `Shomisha\LaravelConsoleWizard\Contracts\ValidatesWizard` interface. This interface prescribes two methods: `getRules(): array` and `onWizardInvalid(array $errors)`. The first method serves the same purpose as does the `getRules()` in `ValidatesWizardSteps`, while the `onWizardInvalid()` method is the one that gets invoked should there be a validation error, and the argument it receives is an array of all of the errors keyed by step names. At this point the wizard flow is complete and steps cannot be retaken afterwards.
+
+Here is an example of a wizard that performs wizard-based validation:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Contracts\ValidatesWizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+
+class WizardTest extends Wizard implements ValidatesWizard
+{
+    protected $signature = 'wizard:test';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'name' => new TextStep('What is your name?'),
+            'country' => new TextStep('Where do you come from?'),
+            'age' => new TextStep('How old are you?'),
+        ];
+    }
+
+    public function onWizardInvalid(array $errors)
+    {
+        dd($errors);
+    }
+
+    public function getRules(): array
+    {
+        return [
+            'country' => 'string|in:serbia,england,croatia,japan',
+            'age' => ['integer', 'min:18', 'max:85'],
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
+
+ What is your name?:
+ > Misa
+
+ Where do you come from?:
+ > Jamaica
+
+ How old are you?:
+ > 13
+
+array:2 [
+  "country" => array:1 [
+    0 => "The selected country is invalid."
+  ]
+  "age" => array:1 [
+    0 => "The age must be at least 18."
+  ]
+]
+shomisha:laravel-console-wizard shomisha$ 
+```
+
+Pay attention to how the errors are dumped after all of the steps were taken. This is due to the validation being performed after all of the steps were taken and the `onWizardInvalid()` method getting invoked after validation has determined the data is invalid. In the same way, the wizard answers were not dumped becuase `onWizardInvalid()` was executed before `completed()` and its `dd()` statement terminated the wizard.
