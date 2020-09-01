@@ -213,9 +213,85 @@ The input provided to the subwizard will be available in the parent wizard's `$a
 
 It is important to keep in mind that the subwizards `completed()` method will not get invoked. The subwizard will only be used for obtaining input and passing it through to the parent wizard. This way you can use a wizard as a standalone entity with performing all of its logic in the `completed()` method, and still use the same wizard as a  subwizard and not have to worry that its logic will break anything. However, the wizards modifier methods will get invoked as part of the input obtaining process. To learn more about these methods please read our [Modifier methods wiki page](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods).
 
+#### The `OneTimeWizard` class
+
+Sometimes you may require to have a subwizard that is used solely as a subwizard and not as a standalone wizard, and you may need to use its specific set of steps only at a single place. It is redundant to create a complete wizard class just to serve as a subwizard for your parent wizard and never be used anywhere else. In order to accommodate these circumstances you may use the `\Shomisha\LaravelConsoleWizard\Steps\OneTimeWizard` class. This class allows you to create an instance of a wizard at runtime, pass an array of steps for it to use through its constructor and use it as a fully legitimate subwizard. It is still required, however, that you wrap this subwizard with the parent's `subWizard()` method.
+
+Here is an example of how to use the `OneTimeWizard`:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\OneTimeWizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:one-time-wizard';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'favourite-song' => $this->subWizard(
+                new OneTimeWizard([
+                    'artist' => new TextStep('Your favourite song artist'),
+                    'title' => new TextStep('Your favourite song title'),
+                ])
+            ),
+            'favourite-movie' => $this->subWizard(
+                new OneTimeWizard([
+                    'director' => new TextStep('Your favourite movie director'),
+                    'title' => new TextStep('Your favorite movie title'),
+                ])
+            ),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:one-time-wizard
+
+ Your favourite song artist:
+ > Mayales
+
+ Your favourite song title:
+ > Od ljubavi
+
+ Your favourite movie director:
+ > Richard Curtis
+
+ Your favorite movie title:
+ > About Time
+
+array:2 [
+  "favourite-song" => array:2 [
+    "artist" => "Mayales"
+    "title" => "Od ljubavi"
+  ]
+  "favourite-movie" => array:2 [
+    "director" => "Richard Curtis"
+    "title" => "About Time"
+  ]
+]
+shomisha:laravel-console-wizard shomisha$ 
+```
+
 ### Repeating steps
 
-It is possible to repeat a specific step until a certain condition is met. This can be done by using the `Wizard::repeat()` method. It is possible to repeat a step until it returns a specified value, a specified number of times or until a custom condition you have specified is satisfied. 
+It is possible to repeat a specific step until a certain condition is met. This can be done by using the `Wizard::repeat()` method. It is possible to repeat a step until it returns a specified value, a specified number of times, until a custom condition you have specified is satisfied and it is also possible to prompt the user after every run if the step should be repeated. 
 
 Here is an example of how to repeat a Wizard step:
 
@@ -363,6 +439,90 @@ array:2 [
   "favourite-movies" => array:2 [
     0 => "The Prestige"
     1 => "Predestination"
+  ]
+]
+```
+
+#### `withRepeatPrompt()`
+
+The `withRepeatPrompt(string $question, bool $askOnFirstRun = false)` will keep repeating the step assigned to it for as long as the user confirms the question provided to it as the first argument. The second argument specifies whether the question will be prompted on the first run. This argument defaults to false, which means the repeating subwizard will be ran the first time without prompting the user for confirmation.
+
+Here is an example of a wizard that repeats a step with a prompt:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:repeat-with-prompt';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'favourite-songs' => $this->repeat(
+                new TextStep('Name your favourite song')
+            )->withRepeatPrompt('Do you want to add another favourite song?'),
+            'favourite-movies' => $this->repeat(
+                new TextStep('Name of your favourite movie')
+            )->withRepeatPrompt('Do you want to add a favourite movie?', true),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+
+```
+
+And here is the output it produces
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:repeat-with-prompt
+
+ Name your favourite song:
+ > End of the Affair
+
+ Do you want to add another favourite song? (yes/no) [no]:
+ > yes
+
+ Name your favourite song:
+ > Palace - Heaven Out There
+
+ Do you want to add another favourite song? (yes/no) [no]:
+ > no
+
+ Do you want to add a favourite movie? (yes/no) [no]:
+ > yes
+
+ Name of your favourite movie:
+ > About Time
+
+ Do you want to add a favourite movie? (yes/no) [no]:
+ > yes       
+
+ Name of your favourite movie:
+ > The Prestige
+
+ Do you want to add a favourite movie? (yes/no) [no]:
+ > no
+
+array:2 [
+  "favourite-songs" => array:2 [
+    0 => "End of the Affair"
+    1 => "Palace - Heaven Out There"
+  ]
+  "favourite-movies" => array:2 [
+    0 => "About Time"
+    1 => "The Prestige"
   ]
 ]
 ```
@@ -580,6 +740,77 @@ array:1 [
 ```
 
 Take note of how the `Enter 3 of your favourite songs:` line is displayed once, while the `Tell us about your favourite song` is displayed three times. This is because the first line is outputted through a modifier method of the parent wizard, and because all three iterations of the subwizard are treated as a single step its modifier method will get executed only once. The second line is outputted through a modifier of the subwizard, and because everytime it gets executed, the complete subwizard will run, its modifier methods will run on each iteration of the loop, thus outputting the line three times in this example.
+
+#### Excluding the last answer from the looped answer subset
+
+It is possible to exclude the last answer from the looped answer subset. This is a very useful feature in combination with the `untilAnswerIs()` method when you want to use a valid answer or an empty state as a signal to stop looping a step. In order to instruct your repetitive step to exclude the last answer you simply need to invoke its `withoutLastAnswer()` method without any arguments.
+
+Here is an example of how to utilize the `withoutLastAnswer()` method:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:without-last-answer';
+
+    protected $description = 'Wizard description';
+
+    function getSteps(): array
+    {
+        return [
+            'favourite-songs' => $this->repeat(
+                new TextStep('Name your favourite song (leave blank to continue)')
+            )->untilAnswerIs(null)->withoutLastAnswer(),
+            'favourite-movies' => $this->repeat(
+                new TextStep('Name of your favourite movie (leave blank to continue)')
+            )->untilAnswerIs(null)->withoutLastAnswer(),
+        ];
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here is the output it produces:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:without-last-answer
+
+ Name your favourite song (leave blank to continue):
+ > Desecration Smile
+
+ Name your favourite song (leave blank to continue):
+ > Lost Along The Way
+
+ Name your favourite song (leave blank to continue):
+ > 
+
+ Name of your favourite movie (leave blank to continue):
+ > The Good, The Bad and The Ugly
+
+ Name of your favourite movie (leave blank to continue):
+ > 
+
+array:2 [
+  "favourite-songs" => array:2 [
+    0 => "Desecration Smile"
+    1 => "Lost Along The Way"
+  ]
+  "favourite-movies" => array:1 [
+    0 => "The Good, The Bad and The Ugly"
+  ]
+]
+shomisha:laravel-console-wizard shomisha$ 
+```
 
 ### Aborting the wizard
 It is possible to programmatically abort the wizard at runtime, should you require to do so. This ability is particularly useful with [wizard validation](https://github.com/shomisha/laravel-console-wizard/wiki/Validation) about which you can read later on in the wiki. 
