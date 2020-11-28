@@ -1,7 +1,6 @@
-# Laravel Console Wizard
+# Stubless
 
-1. [Home](https://github.com/shomisha/laravel-console-wizard/wiki)
-2. [Using the wizard](https://github.com/shomisha/laravel-console-wizard/wiki/Using-the-wizard)
-3. [Available steps](https://github.com/shomisha/laravel-console-wizard/wiki/Available-steps)
-4. [Validation](https://github.com/shomisha/laravel-console-wizard/wiki/Validation)
-5. [Modifier methods](https://github.com/shomisha/laravel-console-wizard/wiki/Modifier-methods)
+1. [Home](https://github.com/shomisha/stubless/wiki)
+2. [Templates](https://github.com/shomisha/stubless/wiki/Templates)
+3. [Importables](https://github.com/shomisha/stubless/wiki/Importables)
+4. [Reference](https://github.com/shomisha/stubless/wiki/Reference)
