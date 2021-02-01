@@ -2,9 +2,9 @@
 
 With any system that allows users to input values, it is important to be able to validate the user provided input. This package provides you with simple but powerful mechanisms for validating the answers provided by your users. There are three strategies for validating user input: 
 
-1. [Validating on a per step basis](#per-step-validation)
-2. [Automatically repeating steps with invalid answers](#repeating-steps-with-invalid-answers)
-3. [Validating the complete wizard](validating-the-complete-wizard)
+1. [Validating on a per step basis](#1-per-step-validation)
+2. [Automatically repeating steps with invalid answers](#2-repeating-steps-with-invalid-answers)
+3. [Validating the complete wizard](#3-validating-the-complete-wizard)
 
 ## 1. Per step validation
 
