@@ -8,8 +8,9 @@ The package allows its users to easily create wizards within the console, asking
 &nbsp;&nbsp;[Specifying wizard steps](#specifying-wizard-steps)  
 &nbsp;&nbsp;[Subwizards](#subwizards)  
 &nbsp;&nbsp;[Repeating steps](#repeating-steps)  
+&nbsp;&nbsp;[Inheriting answers from command args](#inheriting-input-from-command-arguments-and-options)  
 &nbsp;&nbsp;[Aborting the wizard](#aborting-the-wizard)  
-&nbsp;&nbsp;[Performing actions based on user input](#performing-actions-based-on-user-input)
+&nbsp;&nbsp;[Performing actions based on user input](#performing-actions-based-on-user-input)  
 &nbsp;&nbsp;[Generating wizards](#generating-wizards)
 
 ## Installation
@@ -812,6 +813,85 @@ array:2 [
 ]
 shomisha:laravel-console-wizard shomisha$ 
 ```
+
+## Inheriting input from command arguments and options
+
+It is possible to allow your Wizard to accept answers from the command line arguments and options. This feature is disabled by default and you may enable it by overriding the `protected bool $inheritAnswersFromArguments` property on your Wizard and setting it to `true`. When this feature is enabled, the Wizard will check if you have provided any arguments or options with the same name as the step it is currently handling. If you have provided anything of the sort, it will not ask the step but take the provided input as the step's answer. It will not take the provided input as the answer if the input is null, however, but it will if it has any value.
+
+The inputs you can provide are still bound by Laravel's rules for command input. In other words, you have to define any arguments and options you would want to pass in the command signature, you would have to make them optional if you didn't want to pass them every time, etc. You can learn about these rules on the [official Laravel documentation page about console commands](https://laravel.com/docs/8.x/artisan), especially in the ["Defining Input Expectations"](https://laravel.com/docs/8.x/artisan#defining-input-expectations) section.
+
+Pay extra attention to the part about default option values. If you define a default value for an option it will **always** be used as a value for the step this option matches and you would never be prompted to complete that step.
+
+Keep in mind that any input that you provide as command line arguments is still subject to all the manipulation step answers are subject to. In other words, if your Wizard is configured to perform validation, it will validate this input as well, if you have modifier methods defined for this step they will still be ran using the input from the command line.
+
+Here's an example of how you can utilize this mechanism in a Wizard:
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use Shomisha\LaravelConsoleWizard\Command\Wizard;
+use Shomisha\LaravelConsoleWizard\Contracts\Step;
+use Shomisha\LaravelConsoleWizard\Steps\TextStep;
+
+class WizardTest extends Wizard
+{
+    protected $signature = 'wizard:inherit-input {name?} {--age=} {--gender=m} {--country=}';
+
+    protected $description = 'Wizard description';
+
+    protected bool $inheritAnswersFromArguments = true;
+
+    function getSteps(): array
+    {
+        return [
+            'name' => new TextStep('Enter your name'),
+            'age' => new TextStep('Enter your age'),
+            'gender' => new TextStep('Enter your gender'),
+            'country' => new TextStep('Enter your country'),
+        ];
+    }
+
+    public function answeredName(Step $step, string $name)
+    {
+        $this->line("Hello {$name}");
+
+        return $name;
+    }
+
+    function completed()
+    {
+        dd($this->answers->all());
+    }
+}
+```
+
+And here's its output:
+
+```bash
+shomisha:laravel-console-wizard shomisha$ php artisan wizard:inherit-input Misa --country=Serbia
+Hello Misa
+
+ Enter your age:
+ > 22
+
+array:4 [
+  "name" => "Misa"
+  "age" => "22"
+  "gender" => "m"
+  "country" => "Serbia"
+]
+shomisha:laravel-console-wizard shomisha$ 
+```
+
+Now this bit might be a little confusing but bear with me, I'll explain why something was or wasn't asked. 
+
+So you may notice how the first output after running the command is not a step question but a string saying "Hello Misa". This is because I provided a value for the `name` step using the first command line argument, so the Wizard did not ask that step but went straight to its answered modifier method which contains a `$this->line()` call and prints the greeting to the console.
+
+Next the age question is asked. Even though a parameter named `age` is defined in the command signature, the step is still asked since no value for it is provided. 
+
+And then we skip directly to the `completed()` method. No more steps are asked and their answers are present in the dumped data, despite two more being defined. This is due to the third step, the `gender` one, having a default value as a command line parameter. Because of this it will always have this value and the user will never be asked to answer this step. And the last step, `country`, simply isn't ran because the command line contains a `--country` option with a defined value and that value is used as an answer to the `country` step.
 
 ### Aborting the wizard
 It is possible to programmatically abort the wizard at runtime, should you require to do so. This ability is particularly useful with [wizard validation](https://github.com/shomisha/laravel-console-wizard/wiki/Validation) about which you can read later on in the wiki. 
