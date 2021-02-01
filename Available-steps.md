@@ -535,7 +535,7 @@ Notice how with each selection made that choice is no longer available in the ne
 
 ### ConfirmStep
 
-The `ConfirmStep` is a simple confirmation prompt. Instantiating it requires merely passing in the string for the user to be asked.
+The `ConfirmStep` is a simple confirmation prompt. Instantiating it requires merely passing in the string for the user to be asked. In addition, you may pass a boolean as the second argument which will determine the default answer for this step, true symbolizing confirmation and false the opposite.
 
 ```php
 <?php
@@ -554,8 +554,8 @@ class WizardTest extends Wizard
     function getSteps(): array
     {
         return [
-            'is-developer' => new ConfirmStep("Are you a developer?"),
-            'is-backend-developer'  => new ConfirmStep("Are you a backend developer?"),
+            'is-developer' => new ConfirmStep("Are you a developer?", true),
+            'is-backend-developer'  => new ConfirmStep("Are you a backend developer?", false),
         ];
     }
 
@@ -572,7 +572,7 @@ The example above would produce the following output
 ```bash
 shomisha:laravel-console-wizard shomisha$ php artisan wizard:test
 
- Are you a developer? (yes/no) [no]:
+ Are you a developer? (yes/no) [yes]:
  > yes
 
  Are you a backend developer? (yes/no) [no]:
