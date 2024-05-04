@@ -3,8 +3,6 @@
 [![Latest Stable Version](https://img.shields.io/packagist/v/shomisha/laravel-console-wizard)](https://packagist.org/packages/shomisha/laravel-console-wizard)
 [![Software License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat)](LICENSE.md)
 
-### Note: Since version 1.7 Laravel Console Wizard requires PHP 7.4. Version 1.7.1 supports PHP 8.0
-
 This package provides a basis for creating multi-step wizards with complex input inside the console.
 It is best used for customising generator command output, but can be used for handling any sort of tasks.
 
